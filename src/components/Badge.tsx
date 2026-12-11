@@ -1,0 +1,31 @@
+import type { ReactNode } from 'react';
+
+type BadgeTone = 'neutral' | 'red' | 'amber' | 'emerald' | 'slate';
+
+interface BadgeProps {
+  tone?: BadgeTone;
+  children: ReactNode;
+  className?: string;
+}
+
+const TONE_CLASSES: Record<BadgeTone, string> = {
+  neutral:
+    'bg-zinc-100 text-zinc-800 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700',
+  red: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800/70',
+  amber:
+    'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+  emerald:
+    'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
+  slate:
+    'bg-zinc-900 text-zinc-100 border-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-300',
+};
+
+export function Badge({ tone = 'neutral', children, className = '' }: BadgeProps) {
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-md border whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
+    >
+      {children}
+    </span>
+  );
+}
