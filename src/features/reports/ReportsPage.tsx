@@ -208,7 +208,7 @@ export function ReportsPage() {
 
       {/* Preview Tables */}
       {sheetTab === 'cashflow' ? (
-        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden">
+        <div className="pagaro-card overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-sm">
               Uang Masuk (Cashflow) - {formatMonthYearId(year, month)}
@@ -264,7 +264,7 @@ export function ReportsPage() {
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden">
+        <div className="pagaro-card overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-sm">
               Rekap Order & Piutang - {formatMonthYearId(year, month)}

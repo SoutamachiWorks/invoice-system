@@ -11,6 +11,8 @@ import {
   PanelLeftOpen,
   Store,
   BookOpen,
+  Pause,
+  Play,
 } from 'lucide-react';
 import type { AppRoute, StoreProfile, ThemeMode } from '../types';
 import { SyncStatusBar } from './SyncStatusBar';
@@ -22,6 +24,8 @@ interface AppShellProps {
   onNavigate: (route: AppRoute) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  motionPaused: boolean;
+  onToggleMotion: () => void;
   userEmail: string;
   onLogout: () => void;
   isOnline: boolean;
@@ -47,11 +51,21 @@ const NAV_ITEMS: Array<{
   { id: 'reports', label: 'Laporan Excel', shortLabel: 'Laporan', icon: FileSpreadsheet },
 ];
 
+const ROUTE_TITLES: Record<AppRoute, string> = {
+  dashboard: 'Ringkasan',
+  invoices: 'Nota Order',
+  customers: 'Pelanggan',
+  reports: 'Laporan Excel',
+  guide: 'Panduan Kasir',
+};
+
 export function AppShell({
   route,
   onNavigate,
   theme,
   onToggleTheme,
+  motionPaused,
+  onToggleMotion,
   userEmail,
   onLogout,
   isOnline,
@@ -86,49 +100,71 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-dvh flex flex-col lg:flex-row bg-[var(--bg-page)] text-[var(--text-primary)]">
+    <div className="h-dvh overflow-hidden flex flex-col lg:flex-row bg-[var(--bg-shell)] text-[var(--text-primary)]">
       {/* Desktop Sidebar */}
       <aside
         aria-label="Navigasi utama"
-        className={`no-print hidden lg:flex lg:flex-col lg:shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-surface)] transition-[width] duration-150 ${
-          sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
+        className={`no-print hidden lg:flex lg:flex-col lg:shrink-0 lg:h-full overflow-y-auto bg-[var(--bg-shell)] transition-[width] duration-150 ${
+          sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-[248px]'
         }`}
       >
-        <div className="pagaro-brand-gradient text-white px-4 py-4 flex items-center justify-between gap-2">
+        {/* Brand Row */}
+        <div className="px-4 pt-5 pb-4 flex items-center justify-between gap-2">
           {!sidebarCollapsed ? (
-            <div className="min-w-0">
-              <p className="text-lg font-extrabold tracking-tight leading-none truncate">
-                {storeProfile.name}
-              </p>
-              <p className="text-[11px] text-red-100/90 mt-1 truncate">
-                Nota Konveksi
-              </p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="pagaro-brand-gradient w-9 h-9 rounded-[10px] flex items-center justify-center text-white font-extrabold text-base shrink-0 border border-red-500/40 shadow-sm">
+                P
+              </div>
+              <div className="min-w-0">
+                <p className="text-base font-extrabold tracking-tight leading-none truncate">
+                  {storeProfile.name}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-1 truncate">
+                  Nota Konveksi
+                </p>
+              </div>
             </div>
           ) : (
-            <span className="text-lg font-extrabold tracking-tight mx-auto" aria-label="Pagaro">
+            <div
+              className="pagaro-brand-gradient w-9 h-9 rounded-[10px] flex items-center justify-center text-white font-extrabold text-base mx-auto border border-red-500/40"
+              aria-label="Pagaro"
+            >
               P
-            </span>
+            </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setSidebarCollapsed((prev) => !prev)}
-            aria-expanded={!sidebarCollapsed}
-            aria-label={sidebarCollapsed ? 'Perlebar sidebar' : 'Perkecil sidebar'}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-lg text-white/90 hover:bg-white/15"
-          >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
-            ) : (
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              aria-expanded={true}
+              aria-label="Perkecil sidebar"
+              className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
               <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
-            )}
-          </button>
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
+        {sidebarCollapsed && (
+          <div className="px-3 pb-2 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              aria-expanded={false}
+              aria-label="Perlebar sidebar"
+              className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {/* Primary Menu */}
+        <nav className="flex-1 px-3 py-2 space-y-1">
           {!sidebarCollapsed && (
-            <p className="px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase text-[var(--text-secondary)]">
-              Operasional Kasir
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              Menu
             </p>
           )}
           {NAV_ITEMS.map((item) => {
@@ -142,33 +178,34 @@ export function AppShell({
                 aria-current={active ? 'page' : undefined}
                 aria-label={sidebarCollapsed ? item.label : undefined}
                 title={sidebarCollapsed ? item.label : undefined}
-                className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+                className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-[10px] text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-red-700 text-white font-semibold shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                    ? 'pagaro-nav-active font-semibold'
+                    : 'text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                 } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
               >
-                <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                 {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
               </button>
             );
           })}
         </nav>
 
-        <div className="p-3 border-t border-[var(--border-default)] space-y-1.5">
+        {/* Bottom Utility Links */}
+        <div className="px-3 py-3 border-t border-[var(--border-default)] space-y-1">
           <button
             type="button"
             onClick={() => onNavigate('guide')}
             aria-current={route === 'guide' ? 'page' : undefined}
             aria-label="Panduan Pemakaian"
             title={sidebarCollapsed ? 'Panduan Pemakaian' : undefined}
-            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-[10px] text-sm font-medium transition-colors ${
               route === 'guide'
-                ? 'bg-red-700 text-white font-semibold shadow-sm'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                ? 'pagaro-nav-active font-semibold'
+                : 'text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
             } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
           >
-            <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <BookOpen className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             {!sidebarCollapsed && <span className="truncate">Panduan</span>}
           </button>
 
@@ -177,11 +214,11 @@ export function AppShell({
             onClick={openStoreModal}
             aria-label="Info Kop Nota Toko"
             title={sidebarCollapsed ? 'Info Kop Nota Toko' : undefined}
-            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${
+            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-[10px] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${
               sidebarCollapsed ? 'justify-center px-0' : ''
             }`}
           >
-            <Store className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Store className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             {!sidebarCollapsed && <span className="truncate">Info Kop Nota</span>}
           </button>
 
@@ -190,61 +227,83 @@ export function AppShell({
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Ubah ke mode terang' : 'Ubah ke mode gelap'}
             title={sidebarCollapsed ? (theme === 'dark' ? 'Mode Terang' : 'Mode Gelap') : undefined}
-            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${
+            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-[10px] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${
               sidebarCollapsed ? 'justify-center px-0' : ''
             }`}
           >
             {theme === 'dark' ? (
-              <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Sun className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             ) : (
-              <Moon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Moon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             )}
             {!sidebarCollapsed && (
               <span className="truncate">{theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}</span>
             )}
           </button>
 
-          <div className="pt-1.5 border-t border-[var(--border-default)]">
-            {!sidebarCollapsed && (
-              <p className="px-3 pb-1 text-xs text-[var(--text-secondary)] truncate" title={userEmail}>
-                {userEmail}
-              </p>
+          <button
+            type="button"
+            onClick={onToggleMotion}
+            aria-pressed={!motionPaused}
+            aria-label={motionPaused ? 'Jalankan animasi latar' : 'Jeda animasi latar'}
+            title={sidebarCollapsed ? (motionPaused ? 'Jalankan Animasi' : 'Jeda Animasi') : undefined}
+            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-[10px] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${
+              sidebarCollapsed ? 'justify-center px-0' : ''
+            }`}
+          >
+            {motionPaused ? (
+              <Play className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+            ) : (
+              <Pause className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             )}
-            <button
-              type="button"
-              onClick={onLogout}
-              aria-label="Keluar dari akun"
-              title={sidebarCollapsed ? 'Keluar' : undefined}
-              className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-lg text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 ${
-                sidebarCollapsed ? 'justify-center px-0' : ''
-              }`}
-            >
-              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {!sidebarCollapsed && <span>Keluar</span>}
-            </button>
-          </div>
+            {!sidebarCollapsed && (
+              <span className="truncate">{motionPaused ? 'Jalankan Animasi' : 'Jeda Animasi'}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            aria-label="Keluar dari akun"
+            title={sidebarCollapsed ? 'Keluar' : undefined}
+            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-[10px] text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 ${
+              sidebarCollapsed ? 'justify-center px-0' : ''
+            }`}
+          >
+            <LogOut className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+            {!sidebarCollapsed && <span>Keluar</span>}
+          </button>
         </div>
       </aside>
 
-      {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* Framed Main Workspace Column */}
+      <div className="pagaro-ambient-bg flex-1 flex flex-col min-w-0 min-h-0 lg:my-2.5 lg:mr-2.5 lg:rounded-[18px] lg:border lg:border-[var(--border-default)] bg-[var(--bg-canvas)] overflow-hidden">
+        <div className="pagaro-ambient-layer no-print" aria-hidden="true" />
+        <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-0">
         {/* Mobile Header */}
-        <header className="no-print lg:hidden pagaro-brand-gradient-horizontal text-white px-4 py-3 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-base font-extrabold tracking-tight leading-none truncate">
-              {storeProfile.name}
-            </p>
-            <p className="text-[11px] text-red-100/90 mt-0.5 truncate">Kasir Konveksi</p>
+        <header className="no-print lg:hidden shrink-0 pagaro-brand-gradient-horizontal text-white px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-black/35 border border-white/20 flex items-center justify-center font-extrabold text-sm shrink-0">
+              P
+            </div>
+            <div className="min-w-0">
+              <p className="text-base font-extrabold tracking-tight leading-none truncate">
+                {storeProfile.name}
+              </p>
+              <p className="text-[11px] text-red-100/90 mt-0.5 truncate">
+                {ROUTE_TITLES[route]}
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => onNavigate('guide')}
               aria-current={route === 'guide' ? 'page' : undefined}
               aria-label="Panduan pemakaian aplikasi"
-              className={`min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white/90 ${
-                route === 'guide' ? 'bg-white/25' : 'hover:bg-white/15'
+              className={`min-h-11 min-w-11 inline-flex items-center justify-center rounded-[10px] text-white/90 ${
+                route === 'guide' ? 'bg-white/20' : 'hover:bg-white/15'
               }`}
             >
               <BookOpen className="w-5 h-5" aria-hidden="true" />
@@ -253,7 +312,7 @@ export function AppShell({
               type="button"
               onClick={openStoreModal}
               aria-label="Ubah info kop nota toko"
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white/90 hover:bg-white/15"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-[10px] text-white/90 hover:bg-white/15"
             >
               <Store className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -261,7 +320,7 @@ export function AppShell({
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Ubah ke mode terang' : 'Ubah ke mode gelap'}
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white/90 hover:bg-white/15"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-[10px] text-white/90 hover:bg-white/15"
             >
               {theme === 'dark' ? (
                 <Sun className="w-5 h-5" aria-hidden="true" />
@@ -273,7 +332,7 @@ export function AppShell({
               type="button"
               onClick={onLogout}
               aria-label="Keluar dari akun"
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white/90 hover:bg-white/15"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-[10px] text-white/90 hover:bg-white/15"
             >
               <LogOut className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -281,17 +340,23 @@ export function AppShell({
         </header>
 
         <SyncStatusBar
+          pageTitle={ROUTE_TITLES[route]}
+          userEmail={userEmail}
           isOnline={isOnline}
           pendingCount={pendingCount}
           isSyncing={isSyncing}
           lastError={syncError}
           lastSyncedAt={lastSyncedAt}
           onSyncNow={onSyncNow}
+          onGoHome={() => onNavigate('dashboard')}
         />
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-3 py-4 sm:px-6 sm:py-6 pb-24 lg:pb-8">
-          {children}
+        <main className="flex-1 overflow-y-auto w-full pb-24 lg:pb-8">
+          <div className="w-full max-w-6xl mx-auto px-3.5 py-4 sm:px-6 sm:py-6">
+            {children}
+          </div>
         </main>
+        </div>
       </div>
 
       {/* Mobile Bottom Navigation */}
@@ -309,9 +374,9 @@ export function AppShell({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`min-h-12 flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium transition-colors ${
+                className={`min-h-12 flex flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-medium transition-colors ${
                   active
-                    ? 'bg-red-700 text-white font-semibold'
+                    ? 'pagaro-nav-active font-semibold'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
@@ -342,7 +407,7 @@ export function AppShell({
               value={draftProfile.name}
               onChange={(e) => setDraftProfile((p) => ({ ...p, name: e.target.value }))}
               placeholder="PAGARO"
-              className="w-full min-h-11 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-page)] text-sm"
+              className="w-full min-h-11 px-3 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-canvas)] text-sm"
             />
           </div>
 
@@ -356,7 +421,7 @@ export function AppShell({
               value={draftProfile.tagline}
               onChange={(e) => setDraftProfile((p) => ({ ...p, tagline: e.target.value }))}
               placeholder="Konveksi Sablon, Jersey & Bordir"
-              className="w-full min-h-11 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-page)] text-sm"
+              className="w-full min-h-11 px-3 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-canvas)] text-sm"
             />
           </div>
 
@@ -370,7 +435,7 @@ export function AppShell({
               value={draftProfile.phone}
               onChange={(e) => setDraftProfile((p) => ({ ...p, phone: e.target.value }))}
               placeholder="08xx-xxxx-xxxx"
-              className="w-full min-h-11 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-page)] text-sm"
+              className="w-full min-h-11 px-3 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-canvas)] text-sm tabular-nums"
             />
           </div>
 
@@ -384,7 +449,7 @@ export function AppShell({
               value={draftProfile.address}
               onChange={(e) => setDraftProfile((p) => ({ ...p, address: e.target.value }))}
               placeholder="Alamat singkat bengkel / toko konveksi"
-              className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-page)] text-sm"
+              className="w-full px-3 py-2 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-canvas)] text-sm"
             />
           </div>
 
@@ -398,7 +463,7 @@ export function AppShell({
               value={draftProfile.bankInfo}
               onChange={(e) => setDraftProfile((p) => ({ ...p, bankInfo: e.target.value }))}
               placeholder="Contoh: BCA 1234567890 a.n. Pagaro"
-              className="w-full min-h-11 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-page)] text-sm"
+              className="w-full min-h-11 px-3 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-canvas)] text-sm"
             />
           </div>
 

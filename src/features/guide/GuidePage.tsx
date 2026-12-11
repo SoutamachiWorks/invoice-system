@@ -41,7 +41,7 @@ export function GuidePage({
       </div>
 
       {/* Quick Overview Banner */}
-      <div className="pagaro-brand-gradient text-white rounded-xl p-5 space-y-2">
+      <div className="pagaro-card-focal text-white p-5 space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-red-100">
           Alur Singkat Sehari-Hari
         </p>
@@ -55,7 +55,7 @@ export function GuidePage({
 
       {/* Detailed Sections */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pagaro-card p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <Store className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold">1. Mengatur Info Kop Nota Toko</h2>
@@ -69,7 +69,7 @@ export function GuidePage({
           </ol>
         </section>
 
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pagaro-card p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <ReceiptText className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold">2. Membuat Nota Pesanan Baru</h2>
@@ -93,7 +93,7 @@ export function GuidePage({
           </div>
         </section>
 
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pagaro-card p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <Share2 className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold">3. Kirim Nota ke WhatsApp, PDF & Cetak</h2>
@@ -114,7 +114,7 @@ export function GuidePage({
           </ul>
         </section>
 
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pagaro-card p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <Wallet className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold">4. Update Status Produksi & Pembayaran</h2>
@@ -132,7 +132,7 @@ export function GuidePage({
           </ul>
         </section>
 
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pagaro-card p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <WifiOff className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold">5. Cara Kerja Offline & Sinkronisasi</h2>
@@ -146,7 +146,7 @@ export function GuidePage({
           </ul>
         </section>
 
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pagaro-card p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold">6. Rekap Laporan Excel Bulanan</h2>
@@ -171,7 +171,7 @@ export function GuidePage({
       </div>
 
       {/* PWA Install Card */}
-      <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pagaro-card p-5 space-y-3">
         <div className="flex items-center gap-2.5">
           <Smartphone className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" aria-hidden="true" />
           <h2 className="text-base font-bold">7. Install Aplikasi ke Layar Utama (HP & PC)</h2>

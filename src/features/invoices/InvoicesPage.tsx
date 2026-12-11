@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { db } from '../../lib/db';
 import type { Invoice, PaymentStatus, ProductionStatus } from '../../types';
 import { Button } from '../../components/Button';
@@ -18,10 +18,13 @@ interface InvoicesPageProps {
   onSelectInvoice: (invoiceId: string) => void;
 }
 
+const PAGE_SIZE = 10;
+
 export function InvoicesPage({ onOpenNewInvoice, onSelectInvoice }: InvoicesPageProps) {
   const [search, setSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentStatus>('all');
   const [productionFilter, setProductionFilter] = useState<'all' | ProductionStatus>('all');
+  const [page, setPage] = useState(1);
 
   const invoices = useLiveQuery(
     () =>
@@ -83,6 +86,15 @@ export function InvoicesPage({ onOpenNewInvoice, onSelectInvoice }: InvoicesPage
     });
   }, [invoices, paymentFilter, productionFilter, search, customerMap, itemSummaryMap]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, paymentFilter, productionFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginated = filtered.slice(startIndex, startIndex + PAGE_SIZE);
+
   const paymentTone = (status: Invoice['payment_status']) =>
     status === 'paid' ? 'emerald' : status === 'dp' ? 'amber' : 'red';
 
@@ -116,7 +128,7 @@ export function InvoicesPage({ onOpenNewInvoice, onSelectInvoice }: InvoicesPage
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari no. nota, pelanggan, atau item..."
-            className="w-full min-h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
+            className="w-full min-h-11 pl-10 pr-3.5 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
           />
         </div>
 
@@ -125,7 +137,7 @@ export function InvoicesPage({ onOpenNewInvoice, onSelectInvoice }: InvoicesPage
             aria-label="Filter status pembayaran"
             value={paymentFilter}
             onChange={(e) => setPaymentFilter(e.target.value as 'all' | PaymentStatus)}
-            className="min-h-11 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
+            className="min-h-11 px-3 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
           >
             <option value="all">Semua Bayar</option>
             <option value="unpaid">Belum Bayar</option>
@@ -137,7 +149,7 @@ export function InvoicesPage({ onOpenNewInvoice, onSelectInvoice }: InvoicesPage
             aria-label="Filter status produksi"
             value={productionFilter}
             onChange={(e) => setProductionFilter(e.target.value as 'all' | ProductionStatus)}
-            className="min-h-11 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
+            className="min-h-11 px-3 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
           >
             <option value="all">Semua Produksi</option>
             {PRODUCTION_STATUS_ORDER.map((st) => (
@@ -175,66 +187,112 @@ export function InvoicesPage({ onOpenNewInvoice, onSelectInvoice }: InvoicesPage
           )}
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filtered.map((inv) => {
-            const cust = customerMap.get(inv.customer_id);
-            const summary = itemSummaryMap.get(inv.id) ?? '-';
-            const remaining = Math.max(0, inv.total_amount - inv.paid_amount);
+        <div className="space-y-3">
+          <div className="space-y-2.5">
+            {paginated.map((inv) => {
+              const cust = customerMap.get(inv.customer_id);
+              const summary = itemSummaryMap.get(inv.id) ?? '-';
+              const remaining = Math.max(0, inv.total_amount - inv.paid_amount);
 
-            return (
-              <button
-                key={inv.id}
-                type="button"
-                onClick={() => onSelectInvoice(inv.id)}
-                className="w-full text-left rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-red-700/50 hover:bg-[var(--bg-subtle)]/40 p-4 transition-colors"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-code text-xs font-semibold text-red-700 dark:text-red-400">
-                        {inv.invoice_number}
-                      </span>
-                      <Badge tone={paymentTone(inv.payment_status)}>
-                        {PAYMENT_STATUS_LABELS[inv.payment_status]}
-                      </Badge>
-                      <Badge tone="neutral">
-                        {PRODUCTION_STATUS_LABELS[inv.production_status]}
-                      </Badge>
-                      {inv.sync_status !== 'synced' && (
-                        <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                          (Menunggu sync)
+              return (
+                <button
+                  key={inv.id}
+                  type="button"
+                  onClick={() => onSelectInvoice(inv.id)}
+                  className="w-full text-left pagaro-card pagaro-card-interactive p-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-code text-xs font-semibold text-red-700 dark:text-red-400">
+                          {inv.invoice_number}
                         </span>
-                      )}
+                        <Badge tone={paymentTone(inv.payment_status)}>
+                          {PAYMENT_STATUS_LABELS[inv.payment_status]}
+                        </Badge>
+                        <Badge tone="neutral">
+                          {PRODUCTION_STATUS_LABELS[inv.production_status]}
+                        </Badge>
+                        {inv.sync_status !== 'synced' && (
+                          <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                            (Menunggu sync)
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="font-bold text-base truncate">{cust?.name ?? 'Pelanggan'}</p>
+                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] truncate">
+                        {summary}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                        Order: {formatDateId(inv.order_date)}
+                        {inv.due_date ? ` | Selesai: ${formatDateId(inv.due_date)}` : ''}
+                      </p>
                     </div>
 
-                    <p className="font-bold text-base truncate">{cust?.name ?? 'Pelanggan'}</p>
-                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] truncate">
-                      {summary}
-                    </p>
-                    <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-                      Order: {formatDateId(inv.order_date)}
-                      {inv.due_date ? ` | Selesai: ${formatDateId(inv.due_date)}` : ''}
-                    </p>
+                    <div className="flex sm:flex-col items-baseline sm:items-end justify-between gap-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border-default)] shrink-0 tabular-nums">
+                      <p className="text-base sm:text-lg font-extrabold">
+                        {formatRupiah(inv.total_amount)}
+                      </p>
+                      {remaining > 0 ? (
+                        <p className="text-xs font-semibold text-red-700 dark:text-red-400">
+                          Sisa {formatRupiah(remaining)}
+                        </p>
+                      ) : (
+                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                          Lunas
+                        </p>
+                      )}
+                    </div>
                   </div>
+                </button>
+              );
+            })}
+          </div>
 
-                  <div className="flex sm:flex-col items-baseline sm:items-end justify-between gap-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border-default)] shrink-0 tabular-nums">
-                    <p className="text-base sm:text-lg font-extrabold">
-                      {formatRupiah(inv.total_amount)}
-                    </p>
-                    {remaining > 0 ? (
-                      <p className="text-xs font-semibold text-red-700 dark:text-red-400">
-                        Sisa {formatRupiah(remaining)}
-                      </p>
-                    ) : (
-                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                        Lunas
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+          {filtered.length > PAGE_SIZE && (
+            <nav
+              aria-label="Navigasi halaman nota"
+              className="pagaro-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+            >
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] tabular-nums">
+                Menampilkan <strong className="text-[var(--text-primary)]">{startIndex + 1}</strong>
+                {' - '}
+                <strong className="text-[var(--text-primary)]">
+                  {Math.min(startIndex + PAGE_SIZE, filtered.length)}
+                </strong>{' '}
+                dari <strong className="text-[var(--text-primary)]">{filtered.length}</strong> nota
+              </p>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  aria-label="Halaman sebelumnya"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>Sebelumnya</span>
+                </Button>
+
+                <span className="text-xs sm:text-sm font-semibold tabular-nums px-1.5">
+                  {safePage} / {totalPages}
+                </span>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  aria-label="Halaman berikutnya"
+                >
+                  <span>Berikutnya</span>
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </nav>
+          )}
         </div>
       )}
     </div>

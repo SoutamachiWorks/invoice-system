@@ -132,7 +132,7 @@ export function CustomersPage({ onCreateInvoiceForCustomer }: CustomersPageProps
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Cari nama atau nomor WA..."
-          className="w-full min-h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
+          className="w-full min-h-11 pl-10 pr-3.5 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm"
         />
       </div>
 
@@ -167,7 +167,7 @@ export function CustomersPage({ onCreateInvoiceForCustomer }: CustomersPageProps
             return (
               <div
                 key={customer.id}
-                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-3"
+                className="pagaro-card p-4 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-start justify-between gap-2">

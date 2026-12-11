@@ -19,6 +19,15 @@ import { InvoiceDetailModal } from './features/invoices/InvoiceDetailModal';
 const THEME_STORAGE_KEY = 'pagaro_theme_v1';
 const CACHED_ADMIN_KEY = 'pagaro_cached_admin_email_v1';
 const ONBOARDING_SEEN_KEY = 'pagaro_onboarding_seen_v1';
+const MOTION_PAUSED_KEY = 'pagaro_motion_paused_v1';
+
+function readInitialMotionPaused(): boolean {
+  try {
+    return localStorage.getItem(MOTION_PAUSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function readInitialTheme(): ThemeMode {
   try {
@@ -27,11 +36,12 @@ function readInitialTheme(): ThemeMode {
   } catch {
     // ignore storage errors
   }
-  return 'light';
+  return 'dark';
 }
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const [motionPaused, setMotionPaused] = useState<boolean>(readInitialMotionPaused);
   const [route, setRoute] = useState<AppRoute>('dashboard');
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
 
@@ -74,6 +84,21 @@ export function App() {
       // ignore
     }
   }, [theme]);
+
+  // Apply ambient motion pause state to <html> (R-39 pause control)
+  useEffect(() => {
+    const root = document.documentElement;
+    if (motionPaused) {
+      root.classList.add('motion-paused');
+    } else {
+      root.classList.remove('motion-paused');
+    }
+    try {
+      localStorage.setItem(MOTION_PAUSED_KEY, motionPaused ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [motionPaused]);
 
   // Network listeners
   useEffect(() => {
@@ -253,6 +278,8 @@ export function App() {
       <LoginPage
         theme={theme}
         onToggleTheme={handleToggleTheme}
+        motionPaused={motionPaused}
+        onToggleMotion={() => setMotionPaused((prev) => !prev)}
         isOnline={isOnline}
         onLoginSuccess={(email) => {
           localStorage.setItem(CACHED_ADMIN_KEY, email);
@@ -269,6 +296,8 @@ export function App() {
         onNavigate={setRoute}
         theme={theme}
         onToggleTheme={handleToggleTheme}
+        motionPaused={motionPaused}
+        onToggleMotion={() => setMotionPaused((prev) => !prev)}
         userEmail={userEmail}
         onLogout={handleLogout}
         isOnline={isOnline}
@@ -280,35 +309,37 @@ export function App() {
         storeProfile={storeProfile}
         onSaveStoreProfile={handleSaveStoreProfile}
       >
-        {route === 'dashboard' && (
-          <DashboardPage
-            onOpenNewInvoice={() => openNewInvoice()}
-            onSelectInvoice={(id) => setSelectedInvoiceId(id)}
-            onOpenReports={() => setRoute('reports')}
-          />
-        )}
-        {route === 'invoices' && (
-          <InvoicesPage
-            onOpenNewInvoice={() => openNewInvoice()}
-            onSelectInvoice={(id) => setSelectedInvoiceId(id)}
-          />
-        )}
-        {route === 'customers' && (
-          <CustomersPage
-            onCreateInvoiceForCustomer={(customerId) => {
-              setRoute('invoices');
-              openNewInvoice(customerId);
-            }}
-          />
-        )}
-        {route === 'reports' && <ReportsPage />}
-        {route === 'guide' && (
-          <GuidePage
-            onReplayOnboarding={() => setOnboardingOpen(true)}
-            onGoToInvoices={() => setRoute('invoices')}
-            onGoToReports={() => setRoute('reports')}
-          />
-        )}
+        <div key={route} className="pagaro-view-enter">
+          {route === 'dashboard' && (
+            <DashboardPage
+              onOpenNewInvoice={() => openNewInvoice()}
+              onSelectInvoice={(id) => setSelectedInvoiceId(id)}
+              onOpenReports={() => setRoute('reports')}
+            />
+          )}
+          {route === 'invoices' && (
+            <InvoicesPage
+              onOpenNewInvoice={() => openNewInvoice()}
+              onSelectInvoice={(id) => setSelectedInvoiceId(id)}
+            />
+          )}
+          {route === 'customers' && (
+            <CustomersPage
+              onCreateInvoiceForCustomer={(customerId) => {
+                setRoute('invoices');
+                openNewInvoice(customerId);
+              }}
+            />
+          )}
+          {route === 'reports' && <ReportsPage />}
+          {route === 'guide' && (
+            <GuidePage
+              onReplayOnboarding={() => setOnboardingOpen(true)}
+              onGoToInvoices={() => setRoute('invoices')}
+              onGoToReports={() => setRoute('reports')}
+            />
+          )}
+        </div>
       </AppShell>
 
       <OnboardingModal
