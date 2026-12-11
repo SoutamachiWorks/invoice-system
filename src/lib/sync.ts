@@ -112,6 +112,10 @@ export async function pullLatestChanges(): Promise<{ pulled: number; syncedAt?: 
 
   const meta = await db.sync_meta.get(LAST_SYNC_KEY);
   const lastSyncedAt = meta?.value;
+  // Buffer 2 menit agar perbedaan jam antar perangkat (HP/PC/server) tidak melewatkan data baru
+  const sinceIso = lastSyncedAt
+    ? new Date(new Date(lastSyncedAt).getTime() - 2 * 60 * 1000).toISOString()
+    : null;
   const nowIso = new Date().toISOString();
   let pulled = 0;
 
@@ -119,8 +123,8 @@ export async function pullLatestChanges(): Promise<{ pulled: number; syncedAt?: 
     tableName: 'customers' | 'invoices' | 'invoice_items' | 'payments'
   ): Promise<{ rows: T[]; error?: string }> => {
     let query = supabase!.from(tableName).select('*');
-    if (lastSyncedAt) {
-      query = query.gt('updated_at', lastSyncedAt);
+    if (sinceIso) {
+      query = query.gt('updated_at', sinceIso);
     }
     const { data, error } = await query;
     if (error) return { rows: [], error: `Gagal tarik ${tableName}: ${error.message}` };

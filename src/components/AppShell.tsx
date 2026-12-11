@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Store,
+  BookOpen,
 } from 'lucide-react';
 import type { AppRoute, StoreProfile, ThemeMode } from '../types';
 import { SyncStatusBar } from './SyncStatusBar';
@@ -157,6 +158,22 @@ export function AppShell({
         <div className="p-3 border-t border-[var(--border-default)] space-y-1.5">
           <button
             type="button"
+            onClick={() => onNavigate('guide')}
+            aria-current={route === 'guide' ? 'page' : undefined}
+            aria-label="Panduan Pemakaian"
+            title={sidebarCollapsed ? 'Panduan Pemakaian' : undefined}
+            className={`w-full min-h-11 flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+              route === 'guide'
+                ? 'bg-red-700 text-white font-semibold shadow-sm'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+            } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+          >
+            <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {!sidebarCollapsed && <span className="truncate">Panduan</span>}
+          </button>
+
+          <button
+            type="button"
             onClick={openStoreModal}
             aria-label="Info Kop Nota Toko"
             title={sidebarCollapsed ? 'Info Kop Nota Toko' : undefined}
@@ -221,6 +238,17 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('guide')}
+              aria-current={route === 'guide' ? 'page' : undefined}
+              aria-label="Panduan pemakaian aplikasi"
+              className={`min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white/90 ${
+                route === 'guide' ? 'bg-white/25' : 'hover:bg-white/15'
+              }`}
+            >
+              <BookOpen className="w-5 h-5" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={openStoreModal}

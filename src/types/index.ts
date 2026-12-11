@@ -79,6 +79,6 @@ export interface StoreProfile {
   bankInfo: string;
 }
 
-export type AppRoute = 'dashboard' | 'invoices' | 'customers' | 'reports';
+export type AppRoute = 'dashboard' | 'invoices' | 'customers' | 'reports' | 'guide';
 
 export type ThemeMode = 'light' | 'dark';

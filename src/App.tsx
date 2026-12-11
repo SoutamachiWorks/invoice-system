@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { supabase } from './lib/supabase';
 import { countPendingSync } from './lib/db';
@@ -11,11 +11,14 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { InvoicesPage } from './features/invoices/InvoicesPage';
 import { CustomersPage } from './features/customers/CustomersPage';
 import { ReportsPage } from './features/reports/ReportsPage';
+import { GuidePage } from './features/guide/GuidePage';
+import { OnboardingModal } from './features/guide/OnboardingModal';
 import { InvoiceFormModal } from './features/invoices/InvoiceFormModal';
 import { InvoiceDetailModal } from './features/invoices/InvoiceDetailModal';
 
 const THEME_STORAGE_KEY = 'pagaro_theme_v1';
 const CACHED_ADMIN_KEY = 'pagaro_cached_admin_email_v1';
+const ONBOARDING_SEEN_KEY = 'pagaro_onboarding_seen_v1';
 
 function readInitialTheme(): ThemeMode {
   try {
@@ -48,12 +51,14 @@ export function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const lastSyncAttemptRef = useRef<number>(0);
 
   // Modals
   const [invoiceFormOpen, setInvoiceFormOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [preselectedCustomerId, setPreselectedCustomerId] = useState<string | null>(null);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
 
   // Apply theme to <html>
   useEffect(() => {
@@ -119,6 +124,7 @@ export function App() {
 
   const triggerSync = useCallback(async () => {
     if (!navigator.onLine || !userEmail) return;
+    lastSyncAttemptRef.current = Date.now();
     setIsSyncing(true);
     setSyncError(null);
     const res = await syncAll();
@@ -136,12 +142,70 @@ export function App() {
     });
   }, []);
 
-  // Auto-sync when authenticated and coming online
+  // Auto-sync saat login/online kembali
   useEffect(() => {
     if (isOnline && userEmail) {
       void triggerSync();
     }
   }, [isOnline, userEmail, triggerSync]);
+
+  // Auto-push otomatis 1.2 detik setelah ada perubahan lokal (nota, bayar, pelanggan, status produksi)
+  useEffect(() => {
+    if (!isOnline || !userEmail || pendingCount === 0) return;
+    const delay = syncError ? 15000 : 1200;
+    const timer = window.setTimeout(() => {
+      void triggerSync();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [isOnline, userEmail, pendingCount, syncError, triggerSync]);
+
+  // Auto-pull berkala (25 detik) & saat kembali membuka tab/aplikasi agar sinkron antar perangkat
+  useEffect(() => {
+    if (!isOnline || !userEmail) return;
+
+    const syncIfStale = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastSyncAttemptRef.current < 5000) return;
+      void triggerSync();
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void triggerSync();
+      }
+    }, 25000);
+
+    document.addEventListener('visibilitychange', syncIfStale);
+    window.addEventListener('focus', syncIfStale);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', syncIfStale);
+      window.removeEventListener('focus', syncIfStale);
+    };
+  }, [isOnline, userEmail, triggerSync]);
+
+  // Tampilkan panduan langkah awal otomatis pada kunjungan pertama setelah login
+  useEffect(() => {
+    if (!userEmail) return;
+    try {
+      const seen = localStorage.getItem(ONBOARDING_SEEN_KEY);
+      if (!seen) {
+        setOnboardingOpen(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [userEmail]);
+
+  const markOnboardingSeen = () => {
+    setOnboardingOpen(false);
+    try {
+      localStorage.setItem(ONBOARDING_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
 
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -238,7 +302,20 @@ export function App() {
           />
         )}
         {route === 'reports' && <ReportsPage />}
+        {route === 'guide' && (
+          <GuidePage
+            onReplayOnboarding={() => setOnboardingOpen(true)}
+            onGoToInvoices={() => setRoute('invoices')}
+            onGoToReports={() => setRoute('reports')}
+          />
+        )}
       </AppShell>
+
+      <OnboardingModal
+        open={onboardingOpen}
+        onClose={markOnboardingSeen}
+        onFinish={markOnboardingSeen}
+      />
 
       <InvoiceFormModal
         open={invoiceFormOpen}

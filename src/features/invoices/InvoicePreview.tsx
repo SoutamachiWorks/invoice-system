@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toBlob, toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import { Download, Share2, Copy, FileText, Printer, Check } from 'lucide-react';
@@ -22,6 +22,8 @@ interface InvoicePreviewProps {
   storeProfile: StoreProfile;
 }
 
+const RECEIPT_WIDTH = 680;
+
 export function InvoicePreview({
   invoice,
   customer,
@@ -29,11 +31,47 @@ export function InvoicePreview({
   payments,
   storeProfile,
 }: InvoicePreviewProps) {
+  const previewWrapRef = useRef<HTMLDivElement | null>(null);
   const receiptRef = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(1);
+  const [receiptHeight, setReceiptHeight] = useState<number | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  useEffect(() => {
+    const wrapEl = previewWrapRef.current;
+    const receiptEl = receiptRef.current;
+    if (!wrapEl || !receiptEl) return;
+
+    const updateMetrics = () => {
+      const available = wrapEl.clientWidth;
+      if (available > 0) {
+        setScale(Math.min(1, available / RECEIPT_WIDTH));
+      }
+      const h = receiptEl.offsetHeight;
+      if (h > 0) {
+        setReceiptHeight(h);
+      }
+    };
+
+    updateMetrics();
+    const observer = new ResizeObserver(updateMetrics);
+    observer.observe(wrapEl);
+    observer.observe(receiptEl);
+    return () => observer.disconnect();
+  }, [items, payments, invoice, storeProfile]);
+
   const remaining = Math.max(0, invoice.total_amount - invoice.paid_amount);
+
+  const captureOptions = {
+    pixelRatio: 2,
+    width: RECEIPT_WIDTH,
+    backgroundColor: '#ffffff',
+    style: {
+      transform: 'none',
+      margin: '0',
+    },
+  };
 
   const showNotice = (msg: string) => {
     setFeedback(msg);
@@ -44,10 +82,7 @@ export function InvoicePreview({
     if (!receiptRef.current) return;
     setBusyAction('png');
     try {
-      const dataUrl = await toPng(receiptRef.current, {
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-      });
+      const dataUrl = await toPng(receiptRef.current, captureOptions);
       const link = document.createElement('a');
       link.download = `${invoice.invoice_number}.png`;
       link.href = dataUrl;
@@ -64,10 +99,7 @@ export function InvoicePreview({
     if (!receiptRef.current) return;
     setBusyAction('share');
     try {
-      const blob = await toBlob(receiptRef.current, {
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-      });
+      const blob = await toBlob(receiptRef.current, captureOptions);
       if (!blob) throw new Error('Blob kosong');
       const file = new File([blob], `${invoice.invoice_number}.png`, { type: 'image/png' });
 
@@ -94,10 +126,7 @@ export function InvoicePreview({
     if (!receiptRef.current) return;
     setBusyAction('copy');
     try {
-      const blob = await toBlob(receiptRef.current, {
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-      });
+      const blob = await toBlob(receiptRef.current, captureOptions);
       if (!blob) throw new Error('Blob kosong');
       if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -116,10 +145,7 @@ export function InvoicePreview({
     if (!receiptRef.current) return;
     setBusyAction(`pdf-${paperFormat}`);
     try {
-      const dataUrl = await toPng(receiptRef.current, {
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-      });
+      const dataUrl = await toPng(receiptRef.current, captureOptions);
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -248,193 +274,215 @@ export function InvoicePreview({
         </div>
       )}
 
-      {/* Printable / Exportable Receipt Canvas (always crisp light paper for ink-saving & WA readability) */}
-      <div className="overflow-x-auto pb-2">
+      {/* Printable / Exportable Receipt Canvas (fixed 680px desktop proportion, auto-scaled on phone preview) */}
+      <div ref={previewWrapRef} className="w-full overflow-hidden pb-2">
         <div
-          ref={receiptRef}
-          className="print-only-area mx-auto w-full max-w-[680px] bg-white text-zinc-950 rounded-xl border border-zinc-300 overflow-hidden shadow-sm"
+          className="print-reset-scale mx-auto"
+          style={{
+            width: scale < 1 ? `${RECEIPT_WIDTH * scale}px` : `${RECEIPT_WIDTH}px`,
+            height: receiptHeight ? `${receiptHeight * scale}px` : undefined,
+          }}
         >
-          {/* Pagaro Brand Header Bar */}
-          <div className="pagaro-brand-gradient-horizontal text-white px-5 py-4 flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xl font-extrabold tracking-tight leading-none">
-                {storeProfile.name}
-              </p>
-              <p className="text-xs text-red-100 mt-1">{storeProfile.tagline}</p>
-              {(storeProfile.phone || storeProfile.address) && (
-                <p className="text-[11px] text-zinc-200 mt-1.5 leading-snug">
-                  {[storeProfile.phone ? `WA: ${storeProfile.phone}` : '', storeProfile.address]
-                    .filter(Boolean)
-                    .join(' | ')}
-                </p>
-              )}
-            </div>
-            <div className="text-right shrink-0">
-              <p className="text-[11px] uppercase tracking-wider text-red-200 font-semibold">
-                Nota Pesanan
-              </p>
-              <p className="font-mono-code text-sm sm:text-base font-semibold mt-0.5">
-                {invoice.invoice_number}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-5 space-y-5">
-            {/* Customer & Dates */}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
-              <div className="space-y-0.5 text-sm">
-                <p className="text-[11px] uppercase font-semibold text-zinc-500">Pelanggan</p>
-                <p className="font-bold text-zinc-950">{customer?.name ?? 'Pelanggan'}</p>
-                {customer?.phone && (
-                  <p className="text-xs text-zinc-700 tabular-nums">WA: {customer.phone}</p>
-                )}
-                {customer?.address && (
-                  <p className="text-xs text-zinc-600">{customer.address}</p>
-                )}
-              </div>
-
-              <div className="flex flex-col items-start sm:items-end gap-1.5 text-xs">
-                <span
-                  className={`inline-flex items-center px-2.5 py-0.5 rounded-md border-2 font-extrabold tracking-wide text-xs ${statusStampStyle}`}
-                >
-                  {statusStampText}
-                </span>
-                <p className="text-zinc-700 tabular-nums">
-                  Tgl Order: <strong className="text-zinc-950">{formatDateId(invoice.order_date)}</strong>
-                </p>
-                {invoice.due_date && (
-                  <p className="text-zinc-700 tabular-nums">
-                    Estimasi Selesai:{' '}
-                    <strong className="text-zinc-950">{formatDateId(invoice.due_date)}</strong>
+          <div
+            className="print-reset-scale"
+            style={{
+              width: `${RECEIPT_WIDTH}px`,
+              transform: scale < 1 ? `scale(${scale})` : 'none',
+              transformOrigin: 'top left',
+            }}
+          >
+            <div
+              ref={receiptRef}
+              className="print-only-area w-[680px] bg-white text-zinc-950 rounded-xl border border-zinc-300 overflow-hidden shadow-sm"
+            >
+              {/* Pagaro Brand Header Bar */}
+              <div className="pagaro-brand-gradient-horizontal text-white px-6 py-4 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-xl font-extrabold tracking-tight leading-none">
+                    {storeProfile.name}
                   </p>
-                )}
-              </div>
-            </div>
-
-            {/* Items Table */}
-            <div className="space-y-2">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b-2 border-zinc-900 text-zinc-700">
-                    <th className="py-2 pr-2 font-bold">Item Pesanan</th>
-                    <th className="py-2 px-2 text-right font-bold w-14">Qty</th>
-                    <th className="py-2 px-2 text-right font-bold w-24">Harga</th>
-                    <th className="py-2 pl-2 text-right font-bold w-28">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-200">
-                  {items.map((item) => {
-                    const sizeText = formatSizeBreakdown(item.size_breakdown);
-                    return (
-                      <tr key={item.id} className="align-top">
-                        <td className="py-2.5 pr-2">
-                          <p className="font-semibold text-zinc-950">
-                            {item.item_name}{' '}
-                            <span className="text-[11px] font-medium text-zinc-500">
-                              ({CATEGORY_LABELS[item.category]})
-                            </span>
-                          </p>
-                          {item.material && (
-                            <p className="text-xs text-zinc-600">Bahan: {item.material}</p>
-                          )}
-                          {sizeText && (
-                            <p className="font-mono-code text-[11px] text-zinc-800 mt-0.5">
-                              Ukuran: {sizeText}
-                            </p>
-                          )}
-                          {item.notes && (
-                            <p className="text-[11px] text-zinc-500 mt-0.5">Catatan: {item.notes}</p>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-2 text-right tabular-nums font-medium">
-                          {item.qty}
-                        </td>
-                        <td className="py-2.5 px-2 text-right tabular-nums text-zinc-700">
-                          {formatRupiah(item.unit_price)}
-                        </td>
-                        <td className="py-2.5 pl-2 text-right tabular-nums font-semibold text-zinc-950">
-                          {formatRupiah(item.subtotal)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Totals & Payment Summary */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-200">
-              <div className="space-y-2 text-xs">
-                {payments.length > 0 && (
-                  <div>
-                    <p className="font-bold text-zinc-800 uppercase text-[11px] mb-1">
-                      Riwayat Pembayaran
+                  <p className="text-xs text-red-100 mt-1">{storeProfile.tagline}</p>
+                  {(storeProfile.phone || storeProfile.address) && (
+                    <p className="text-[11px] text-zinc-200 mt-1.5 leading-snug">
+                      {[storeProfile.phone ? `WA: ${storeProfile.phone}` : '', storeProfile.address]
+                        .filter(Boolean)
+                        .join(' | ')}
                     </p>
-                    <ul className="space-y-1 text-zinc-700">
-                      {payments.map((p) => (
-                        <li key={p.id} className="flex justify-between gap-2 tabular-nums">
-                          <span>
-                            {formatDateId(p.payment_date)} ({PAYMENT_TYPE_LABELS[p.payment_type]} /{' '}
-                            {PAYMENT_METHOD_LABELS[p.payment_method]})
-                          </span>
-                          <span className="font-semibold text-zinc-950">
-                            {formatRupiah(p.amount)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {invoice.notes && (
-                  <div className="pt-1">
-                    <p className="font-bold text-zinc-800 uppercase text-[11px]">Catatan Nota</p>
-                    <p className="text-zinc-600 mt-0.5 whitespace-pre-wrap">{invoice.notes}</p>
-                  </div>
-                )}
-
-                {storeProfile.bankInfo && (
-                  <div className="pt-1">
-                    <p className="font-bold text-zinc-800 uppercase text-[11px]">Rekening Pembayaran</p>
-                    <p className="text-zinc-700 mt-0.5">{storeProfile.bankInfo}</p>
-                  </div>
-                )}
+                  )}
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[11px] uppercase tracking-wider text-red-200 font-semibold">
+                    Nota Pesanan
+                  </p>
+                  <p className="font-mono-code text-base font-semibold mt-0.5 whitespace-nowrap">
+                    {invoice.invoice_number}
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-1.5 text-sm tabular-nums bg-zinc-50 rounded-lg p-3.5 border border-zinc-200">
-                <div className="flex justify-between text-zinc-700">
-                  <span>Subtotal</span>
-                  <span>{formatRupiah(invoice.subtotal)}</span>
-                </div>
-                {invoice.discount > 0 && (
-                  <div className="flex justify-between text-red-700">
-                    <span>Diskon</span>
-                    <span>-{formatRupiah(invoice.discount)}</span>
+              <div className="p-6 space-y-5">
+                {/* Customer & Dates */}
+                <div className="flex items-start justify-between gap-6 border-b border-zinc-200 pb-4">
+                  <div className="space-y-0.5 text-sm min-w-0">
+                    <p className="text-[11px] uppercase font-semibold text-zinc-500">Pelanggan</p>
+                    <p className="font-bold text-zinc-950">{customer?.name ?? 'Pelanggan'}</p>
+                    {customer?.phone && (
+                      <p className="text-xs text-zinc-700 tabular-nums">WA: {customer.phone}</p>
+                    )}
+                    {customer?.address && (
+                      <p className="text-xs text-zinc-600">{customer.address}</p>
+                    )}
                   </div>
-                )}
-                <div className="flex justify-between font-bold text-base text-zinc-950 pt-1.5 border-t border-zinc-300">
-                  <span>Total Tagihan</span>
-                  <span>{formatRupiah(invoice.total_amount)}</span>
+
+                  <div className="flex flex-col items-end gap-1.5 text-xs text-right shrink-0">
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-md border-2 font-extrabold tracking-wide text-xs ${statusStampStyle}`}
+                    >
+                      {statusStampText}
+                    </span>
+                    <p className="text-zinc-700 tabular-nums whitespace-nowrap">
+                      Tgl Order:{' '}
+                      <strong className="text-zinc-950">{formatDateId(invoice.order_date)}</strong>
+                    </p>
+                    {invoice.due_date && (
+                      <p className="text-zinc-700 tabular-nums whitespace-nowrap">
+                        Estimasi Selesai:{' '}
+                        <strong className="text-zinc-950">{formatDateId(invoice.due_date)}</strong>
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="flex justify-between text-emerald-800 font-medium">
-                  <span>Sudah Dibayar</span>
-                  <span>{formatRupiah(invoice.paid_amount)}</span>
+
+                {/* Items Table */}
+                <div className="space-y-2">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b-2 border-zinc-900 text-zinc-700">
+                        <th className="py-2 pr-3 font-bold">Item Pesanan</th>
+                        <th className="py-2 px-2 text-right font-bold w-16 whitespace-nowrap">Qty</th>
+                        <th className="py-2 px-2 text-right font-bold w-28 whitespace-nowrap">Harga</th>
+                        <th className="py-2 pl-2 text-right font-bold w-32 whitespace-nowrap">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200">
+                      {items.map((item) => {
+                        const sizeText = formatSizeBreakdown(item.size_breakdown);
+                        return (
+                          <tr key={item.id} className="align-top">
+                            <td className="py-2.5 pr-3">
+                              <p className="font-semibold text-zinc-950">
+                                {item.item_name}{' '}
+                                <span className="text-[11px] font-medium text-zinc-500">
+                                  ({CATEGORY_LABELS[item.category]})
+                                </span>
+                              </p>
+                              {item.material && (
+                                <p className="text-xs text-zinc-600">Bahan: {item.material}</p>
+                              )}
+                              {sizeText && (
+                                <p className="font-mono-code text-[11px] text-zinc-800 mt-0.5">
+                                  Ukuran: {sizeText}
+                                </p>
+                              )}
+                              {item.notes && (
+                                <p className="text-[11px] text-zinc-500 mt-0.5">Catatan: {item.notes}</p>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-2 text-right tabular-nums font-medium whitespace-nowrap">
+                              {item.qty}
+                            </td>
+                            <td className="py-2.5 px-2 text-right tabular-nums text-zinc-700 whitespace-nowrap">
+                              {formatRupiah(item.unit_price)}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right tabular-nums font-semibold text-zinc-950 whitespace-nowrap">
+                              {formatRupiah(item.subtotal)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-                <div className="flex justify-between font-extrabold text-base pt-1.5 border-t border-zinc-300">
-                  <span>Sisa Tagihan</span>
-                  <span className={remaining > 0 ? 'text-red-700' : 'text-emerald-700'}>
-                    {formatRupiah(remaining)}
-                  </span>
+
+                {/* Totals & Payment Summary */}
+                <div className="grid grid-cols-2 gap-5 pt-2 border-t border-zinc-200">
+                  <div className="space-y-2.5 text-xs min-w-0">
+                    {payments.length > 0 && (
+                      <div>
+                        <p className="font-bold text-zinc-800 uppercase text-[11px] mb-1">
+                          Riwayat Pembayaran
+                        </p>
+                        <ul className="space-y-1 text-zinc-700">
+                          {payments.map((p) => (
+                            <li key={p.id} className="flex justify-between gap-2 tabular-nums">
+                              <span>
+                                {formatDateId(p.payment_date)} ({PAYMENT_TYPE_LABELS[p.payment_type]} /{' '}
+                                {PAYMENT_METHOD_LABELS[p.payment_method]})
+                              </span>
+                              <span className="font-semibold text-zinc-950 whitespace-nowrap">
+                                {formatRupiah(p.amount)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {invoice.notes && (
+                      <div className="pt-1">
+                        <p className="font-bold text-zinc-800 uppercase text-[11px]">Catatan Nota</p>
+                        <p className="text-zinc-600 mt-0.5 whitespace-pre-wrap">{invoice.notes}</p>
+                      </div>
+                    )}
+
+                    {storeProfile.bankInfo && (
+                      <div className="pt-1">
+                        <p className="font-bold text-zinc-800 uppercase text-[11px]">Rekening Pembayaran</p>
+                        <p className="text-zinc-700 mt-0.5">{storeProfile.bankInfo}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5 text-sm tabular-nums bg-zinc-50 rounded-lg p-3.5 border border-zinc-200">
+                    <div className="flex justify-between gap-2 text-zinc-700">
+                      <span>Subtotal</span>
+                      <span className="whitespace-nowrap">{formatRupiah(invoice.subtotal)}</span>
+                    </div>
+                    {invoice.discount > 0 && (
+                      <div className="flex justify-between gap-2 text-red-700">
+                        <span>Diskon</span>
+                        <span className="whitespace-nowrap">-{formatRupiah(invoice.discount)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-2 font-bold text-base text-zinc-950 pt-1.5 border-t border-zinc-300">
+                      <span>Total Tagihan</span>
+                      <span className="whitespace-nowrap">{formatRupiah(invoice.total_amount)}</span>
+                    </div>
+                    <div className="flex justify-between gap-2 text-emerald-800 font-medium">
+                      <span>Sudah Dibayar</span>
+                      <span className="whitespace-nowrap">{formatRupiah(invoice.paid_amount)}</span>
+                    </div>
+                    <div className="flex justify-between gap-2 font-extrabold text-base pt-1.5 border-t border-zinc-300">
+                      <span>Sisa Tagihan</span>
+                      <span
+                        className={`whitespace-nowrap ${
+                          remaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {formatRupiah(remaining)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-500 text-right pt-1">
+                      Status: {PAYMENT_STATUS_LABELS[invoice.payment_status]}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[11px] text-zinc-500 text-right pt-1">
-                  Status: {PAYMENT_STATUS_LABELS[invoice.payment_status]}
+
+                <p className="text-[11px] text-center text-zinc-500 pt-2 border-t border-zinc-200">
+                  Terima kasih telah mempercayakan pesanan konveksi Anda kepada {storeProfile.name}.
                 </p>
               </div>
             </div>
-
-            <p className="text-[11px] text-center text-zinc-500 pt-2 border-t border-zinc-200">
-              Terima kasih telah mempercayakan pesanan konveksi Anda kepada {storeProfile.name}.
-            </p>
           </div>
         </div>
       </div>

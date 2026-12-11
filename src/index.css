@@ -112,6 +112,12 @@
     display: none !important;
   }
 
+  .print-reset-scale {
+    transform: none !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
   .print-only-area {
     box-shadow: none !important;
     border: none !important;
